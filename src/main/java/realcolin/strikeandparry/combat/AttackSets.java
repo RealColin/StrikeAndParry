@@ -3,6 +3,8 @@ package realcolin.strikeandparry.combat;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
+import realcolin.strikeandparry.combat.target.Sweep;
+import realcolin.strikeandparry.combat.target.Thrust;
 
 import java.util.List;
 
@@ -25,40 +27,40 @@ public final class AttackSets {
     public static final AttackSet SWORD = new AttackSet(
             "sword",
             List.of(
-                    new Attack("horizontal_sweep_1", 0.5, 1.0, new SweepShape(3.0, 130.0, 0.6, 0.0)),
-                    new Attack("horizontal_sweep_2", 0.5, 1.0, new SweepShape(3.0, 130.0, 0.6, 0.0)),
-                    new Attack("thrust_1", 0.5, 1.0, new ThrustShape(3.0, 0.5))
+                    new Attack("horizontal_sweep_1", 0.5, 1.0, new Sweep(3.0, 130.0, 0.6, 0.0)),
+                    new Attack("horizontal_sweep_2", 0.5, 1.0, new Sweep(3.0, 130.0, 0.6, 0.0)),
+                    new Attack("thrust_1", 0.5, 1.0, new Thrust(3.0, 0.5))
             )
     );
 
     public static final AttackSet AXE = new AttackSet(
             "axe",
             List.of(
-                    new Attack("horizontal_sweep_1", 0.5,  1.0, new SweepShape(3.0, 120.0, 0.5, 0.0)),
-                    new Attack("horizontal_sweep_2", 0.5, 1.0, new SweepShape(3.0, 120.0, 0.5, 0.0))
+                    new Attack("horizontal_sweep_1", 0.5,  1.0, new Sweep(3.0, 120.0, 0.5, 0.0)),
+                    new Attack("horizontal_sweep_2", 0.5, 1.0, new Sweep(3.0, 120.0, 0.5, 0.0))
             )
     );
 
     public static final AttackSet SPEAR = new AttackSet(
             "spear",
             List.of(
-                    new Attack("thrust_1", 0.5, 1.0, new ThrustShape(3.5, 0.6))
+                    new Attack("thrust_1", 0.5, 1.0, new Thrust(3.5, 0.6))
             )
     );
 
     public static final AttackSet MACE = new AttackSet(
             "mace",
             List.of(
-                    new Attack("horizontal_sweep_1", 0.5, 1.0, new SweepShape(3.0, 120.0, 0.5, 0.0)),
-                    new Attack("horizontal_sweep_2", 0.5, 1.0, new SweepShape(3.0, 120.0, 0.5, 0.0)),
-                    new Attack("vertical_sweep_1", 0.5, 1.0, new SweepShape(3.0, 140.0, 0.5, 90.0))
+                    new Attack("horizontal_sweep_1", 0.5, 1.0, new Sweep(3.0, 120.0, 0.5, 0.0)),
+                    new Attack("horizontal_sweep_2", 0.5, 1.0, new Sweep(3.0, 120.0, 0.5, 0.0)),
+                    new Attack("vertical_sweep_1", 0.5, 1.0, new Sweep(3.0, 140.0, 0.5, 90.0))
             )
     );
 
     public static final AttackSet PUNCH = new AttackSet(
             "punch",
             List.of(
-                    new Attack("punch", 0.5, 1.0, new ThrustShape(2.0, 0.4))
+                    new Attack("punch", 0.5, 1.0, new Thrust(2.0, 0.4))
             )
     );
 }

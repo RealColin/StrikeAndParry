@@ -86,7 +86,7 @@ public class CombatController {
     }
 
     private static void applyAttack(LivingEntity attacker, Attack attack, ItemStack weapon, ItemStack weaponSnapshot, int slot) {
-        var targets = attack.shape().getTargets(attacker);
+        var targets = attack.targeting().getTargets(attacker);
 
         for (var target : targets) {
             if (!matchesAttackWeapon(attacker, weapon, weaponSnapshot, slot)) {
@@ -99,7 +99,9 @@ public class CombatController {
     }
 
     private static void applyDamage(LivingEntity attacker, Entity target, Attack attack) {
-        if (!(attacker.level() instanceof ServerLevel level) || !TargetSelector.canDamage(attacker, target))
+        if (!(attacker.level() instanceof ServerLevel level)
+                || !attack.targeting().canTarget(attacker, target)
+                || !TargetSelector.canDamage(attacker, target))
             return;
 
         var damage = attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier();

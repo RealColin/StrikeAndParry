@@ -1,13 +1,13 @@
-package realcolin.strikeandparry.combat;
+package realcolin.strikeandparry.combat.target;
 
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
-public record ThrustShape(double reach, double radius) implements AttackShape {
+public record Thrust(double reach, double radius) implements AreaTargeting {
 
-    public ThrustShape {
+    public Thrust {
         if (!Double.isFinite(reach) || !Double.isFinite(radius) || radius < 0.0 || reach < radius)
-            throw new IllegalArgumentException("Invalid dimensions for ThrustShape");
+            throw new IllegalArgumentException("Invalid dimensions for Thrust");
     }
 
     @Override

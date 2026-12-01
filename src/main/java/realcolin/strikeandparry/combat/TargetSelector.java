@@ -12,31 +12,13 @@ import net.minecraft.world.entity.vehicle.VehicleEntity;
 
 public class TargetSelector {
 
-    /** Shared client/server eligibility; does not check reach, obstruction, or aimed-only rules. */
-    public static boolean canTarget(LivingEntity attacker, Entity target) {
-        if (attacker == target || attacker.level() != target.level()
-                || !attacker.isAlive() || attacker.isSpectator()
-                || !target.isAlive() || target.isSpectator()
-                || !target.isAttackable() || !target.isPickable())
-            return false;
-
-        // Do not hit the mount carrying the attacker, including nested vehicles.
-        if (target.hasIndirectPassenger(attacker))
-            return false;
-
-        // Explicitly support damageable combat targets, not dropped items or projectiles.
-        return target instanceof LivingEntity
-                || target instanceof VehicleEntity
-                || target instanceof BlockAttachedEntity
-                || target instanceof EndCrystal;
-    }
 
     /**
      * Server-only permission check. The eventual hurtServer call must still enforce
      * damage-source restrictions, invulnerability, and applicable damage-event hooks.
      */
     public static boolean canDamage(LivingEntity attacker, Entity target) {
-        if (!(attacker.level() instanceof ServerLevel level) || !canTarget(attacker, target))
+        if (!(attacker.level() instanceof ServerLevel level))
             return false;
 
         if (!level.getWorldBorder().isWithinBounds(target.blockPosition()))
