@@ -33,7 +33,6 @@ public interface AreaTargeting extends Targeting {
         // Explicitly support damageable combat targets, not dropped items or projectiles.
         return target instanceof LivingEntity
                 || target instanceof VehicleEntity
-                || target instanceof BlockAttachedEntity
                 || target instanceof EndCrystal;
     }
 

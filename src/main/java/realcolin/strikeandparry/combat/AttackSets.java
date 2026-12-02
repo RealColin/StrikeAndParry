@@ -3,6 +3,7 @@ package realcolin.strikeandparry.combat;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
+import realcolin.strikeandparry.combat.target.Direct;
 import realcolin.strikeandparry.combat.target.Sweep;
 import realcolin.strikeandparry.combat.target.Thrust;
 
@@ -60,7 +61,7 @@ public final class AttackSets {
     public static final AttackSet PUNCH = new AttackSet(
             "punch",
             List.of(
-                    new Attack("punch", 0.5, 1.0, new Thrust(2.0, 0.4))
+                    new Attack("punch", 0.5, 1.0, new Direct(2.0))
             )
     );
 }
