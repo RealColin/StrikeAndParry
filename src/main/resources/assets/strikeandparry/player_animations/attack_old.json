@@ -1,7 +1,7 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"horizontal_sweep_1": {
+		"horizontal_sweep_x": {
 			"animation_length": 1,
 			"bones": {
 				"torso": {
