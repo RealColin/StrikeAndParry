@@ -1,6 +1,5 @@
 package realcolin.strikeandparry.combat;
 
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -26,8 +25,10 @@ public class CombatController {
         if (!started)
             return;
 
+        // make sure attacker speed is slowed during the attack
         syncAttackMovement(attacker, state);
 
+        // don't let player break blocks and attack at the same time
         if (attacker instanceof ServerPlayer player)
             ((BlockBreakingReset) player.gameMode).strikeandparry$resetBlockBreaking();
 
@@ -45,19 +46,24 @@ public class CombatController {
         }
 
         // Keep these through the damage tick, even if tickAttack finishes and clears the state.
-        var weapon = state.getAttackWeapon();
-        var weaponSnapshot = state.getAttackWeaponSnapshot();
+        var weapon = state.getWeapon();
         var slot = state.getAttackSlot();
-        if (state.isAttacking() && !matchesAttackWeapon(entity, weapon, weaponSnapshot, slot)) {
+        if (state.isAttacking() && !matchesAttackWeapon(entity, weapon, slot)) {
             state.interruptDamage();
         }
 
-        var attack = state.tickAttack();
+        var attack = state.getAttack();
+        var result = state.tick();
         syncAttackMovement(entity, state);
-        if (attack == null)
-            return;
+        switch (result) {
+            case CombatState.TickResult.NONE -> {}
+            case CombatState.TickResult.ATTACK -> {
+                if (attack == null)
+                    return;
 
-        applyAttack(entity, attack, weapon, weaponSnapshot, slot);
+                applyAttack(entity, attack, weapon, slot);
+            }
+        }
     }
 
     private static void syncAttackMovement(LivingEntity entity, CombatState state) {
@@ -72,24 +78,18 @@ public class CombatController {
             player.setSprinting(false);
     }
 
-    private static boolean matchesAttackWeapon(LivingEntity attacker, ItemStack weapon, ItemStack snapshot, int slot) {
+    private static boolean matchesAttackWeapon(LivingEntity attacker, ItemStack weapon, int slot) {
         if (attacker instanceof Player player && player.getInventory().getSelectedSlot() != slot)
             return false;
 
-        var current = attacker.getMainHandItem();
-        if (snapshot.isEmpty())
-            return current.isEmpty();
-
-        // Identity rejects identical replacements; durability wear from hits is allowed.
-        return current == weapon && ItemStack.matchesIgnoringComponents(current, snapshot,
-                component -> component == DataComponents.DAMAGE);
+        return attacker.getMainHandItem() == weapon;
     }
 
-    private static void applyAttack(LivingEntity attacker, Attack attack, ItemStack weapon, ItemStack weaponSnapshot, int slot) {
+    private static void applyAttack(LivingEntity attacker, Attack attack, ItemStack weapon, int slot) {
         var targets = attack.targeting().getTargets(attacker);
 
         for (var target : targets) {
-            if (!matchesAttackWeapon(attacker, weapon, weaponSnapshot, slot)) {
+            if (!matchesAttackWeapon(attacker, weapon, slot)) {
                 attacker.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).interruptDamage();
                 return;
             }

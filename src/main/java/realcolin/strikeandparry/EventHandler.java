@@ -50,6 +50,14 @@ public class EventHandler {
     }
 
     @SubscribeEvent
+    public static void onSwitchedHotbarSlot(PlayerSwitchHotbarSlotEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && event.getOldSlotIndex() != event.getNewSlotIndex()) {
+            player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).reset();
+        }
+    }
+
+    @SubscribeEvent
     public static void onSwapHands(LivingSwapItemsEvent.Hands event) {
         if (event.getEntity() instanceof ServerPlayer player
                 && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
