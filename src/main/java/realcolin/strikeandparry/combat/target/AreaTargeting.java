@@ -3,14 +3,12 @@ package realcolin.strikeandparry.combat.target;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
-import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import realcolin.strikeandparry.Constants;
-import realcolin.strikeandparry.combat.TargetSelector;
 import realcolin.strikeandparry.util.GjkCollision;
 
 import java.util.List;

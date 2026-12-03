@@ -5,11 +5,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import realcolin.strikeandparry.StrikeandParry;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
+import realcolin.strikeandparry.util.BlockBreakingReset;
 
 public class CombatController {
 
@@ -101,7 +105,7 @@ public class CombatController {
     private static void applyDamage(LivingEntity attacker, Entity target, Attack attack) {
         if (!(attacker.level() instanceof ServerLevel level)
                 || !attack.targeting().canTarget(attacker, target)
-                || !TargetSelector.canDamage(attacker, target))
+                || !canDamage(attacker, target))
             return;
 
         var damage = attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier();
@@ -115,5 +119,32 @@ public class CombatController {
             stack.hurtEnemy(livingTarget, attacker);
             stack.postHurtEnemy(livingTarget, attacker);
         }
+    }
+
+    private static boolean canDamage(LivingEntity attacker, Entity target) {
+        if (!(attacker.level() instanceof ServerLevel level))
+            return false;
+
+        if (!level.getWorldBorder().isWithinBounds(target.blockPosition()))
+            return false;
+
+        if (attacker instanceof Player player) {
+            if (target instanceof Player targetPlayer && !player.canHarmPlayer(targetPlayer))
+                return false;
+
+            // Mirrors the permission checks normally performed by skipAttackInteraction,
+            // without calling that method: it can actually break attached decorations.
+            if (target instanceof BlockAttachedEntity attached) {
+                if (!level.mayInteract(player, attached.getPos()))
+                    return false;
+            } else if (target instanceof ArmorStand && !level.mayInteract(player, target.blockPosition())) {
+                return false;
+            }
+
+            if ((target instanceof Cushion || target instanceof ArmorStand) && !player.mayBuild())
+                return false;
+        }
+
+        return true;
     }
 }
