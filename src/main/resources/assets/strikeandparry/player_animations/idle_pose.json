@@ -1,0 +1,10 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "idle_pose": {
+      "animation_length": 1,
+      "loop": false,
+      "bones": {}
+    }
+  }
+}

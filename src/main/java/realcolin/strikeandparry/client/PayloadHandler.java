@@ -1,8 +1,16 @@
 package realcolin.strikeandparry.client;
 
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
+import com.zigythebird.playeranim.animation.PlayerAnimResources;
 import com.zigythebird.playeranim.api.PlayerAnimationAccess;
+import com.zigythebird.playeranimcore.animation.Animation;
+import com.zigythebird.playeranimcore.animation.AnimationData;
+import com.zigythebird.playeranimcore.animation.RawAnimation;
+import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractFadeModifier;
+import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractModifier;
 import com.zigythebird.playeranimcore.animation.layered.modifier.SpeedModifier;
+import com.zigythebird.playeranimcore.easing.EasingType;
+import com.zigythebird.playeranimcore.enums.State;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
@@ -42,7 +50,18 @@ public class PayloadHandler {
 
         controller.removeModifierIf(modifier -> modifier instanceof SpeedModifier);
         controller.addModifierLast(new SpeedModifier((float)payload.speed()));
+
+
         var animID = Identifier.fromNamespaceAndPath(Constants.MOD_ID, payload.attackId());
-        controller.triggerAnimation(animID);
+
+        if (controller.isActive()) {
+            controller.replaceAnimationWithFade(
+                    AbstractFadeModifier.standardFadeIn(7, EasingType.EASE_IN_OUT_SINE), animID
+            );
+        } else {
+            controller.triggerAnimation(animID);
+        }
     }
+
+
 }
