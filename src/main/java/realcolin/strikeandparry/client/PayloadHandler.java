@@ -1,16 +1,10 @@
 package realcolin.strikeandparry.client;
 
 import com.zigythebird.playeranim.animation.PlayerAnimationController;
-import com.zigythebird.playeranim.animation.PlayerAnimResources;
 import com.zigythebird.playeranim.api.PlayerAnimationAccess;
-import com.zigythebird.playeranimcore.animation.Animation;
-import com.zigythebird.playeranimcore.animation.AnimationData;
-import com.zigythebird.playeranimcore.animation.RawAnimation;
 import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractFadeModifier;
-import com.zigythebird.playeranimcore.animation.layered.modifier.AbstractModifier;
 import com.zigythebird.playeranimcore.animation.layered.modifier.SpeedModifier;
 import com.zigythebird.playeranimcore.easing.EasingType;
-import com.zigythebird.playeranimcore.enums.State;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
@@ -19,15 +13,17 @@ import realcolin.strikeandparry.Constants;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
 
 public class PayloadHandler {
-
     public static void handlePlayAnimation(PlayAnimationPayload payload, IPayloadContext context) {
+        // animation speed must be positive and finite
         if (!Double.isFinite(payload.speed()) || payload.speed() <= 0)
             return;
 
-        // Only the local player's accepted attack controls the input lock.
-        // Start the countdown even if its animation cannot be played below.
-        if (payload.entityId() == context.player().getId()) {
-            if (!context.player().isAlive() || context.player().isSpectator())
+        var localPlayer = context.player();
+        var actingEntity = localPlayer.level().getEntity(payload.entityId());
+
+        // lock the input only for the player performing the action
+        if (localPlayer == actingEntity) {
+            if (!localPlayer.isAlive() || localPlayer.isSpectator())
                 return;
 
             ClientState.weaponSwitchTicksRemaining = Math.max(1, (int) Math.round(20.0 / payload.speed()));
@@ -38,19 +34,18 @@ public class PayloadHandler {
                 mc.gameMode.stopDestroyBlock();
         }
 
-        var entity = context.player().level().getEntity(payload.entityId());
-
-        if (!(entity instanceof Avatar avatar))
+        // get the anim layer and controller
+        if (!(actingEntity instanceof Avatar avatar))
             return;
 
-        var layer = PlayerAnimationAccess.getPlayerAnimationLayer(avatar, Constants.PAL_ID);
+        var animLayer = PlayerAnimationAccess.getPlayerAnimationLayer(avatar, Constants.PAL_ID);
 
-        if (!(layer instanceof PlayerAnimationController controller))
+        if (!(animLayer instanceof PlayerAnimationController controller))
             return;
 
+        // play the animation for the player
         controller.removeModifierIf(modifier -> modifier instanceof SpeedModifier);
         controller.addModifierLast(new SpeedModifier((float)payload.speed()));
-
 
         var animID = Identifier.fromNamespaceAndPath(Constants.MOD_ID, payload.attackId());
 
@@ -62,6 +57,4 @@ public class PayloadHandler {
             controller.triggerAnimation(animID);
         }
     }
-
-
 }
