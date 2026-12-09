@@ -19,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -26,10 +27,15 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import realcolin.strikeandparry.Constants;
+import realcolin.strikeandparry.client.anim.AttackBodyAlignment;
+import realcolin.strikeandparry.client.anim.AttackAimModifier;
+import realcolin.strikeandparry.client.anim.LegMovementModifier;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
 import realcolin.strikeandparry.network.TryStartAttackPayload;
 
@@ -63,9 +69,28 @@ public class EventHandler {
                     );
 
                     controller.addModifier(new FirstPersonOffsetModifier(), 0);
+                    // Wrap speed modifiers and attack crossfades so released legs
+                    // cannot be restored by a previous animation's snapshot.
+                    controller.addModifierBefore(new LegMovementModifier(player));
+                    controller.addModifierBefore(new AttackAimModifier(player));
 
                     return controller;
                 }));
+    }
+
+    @SubscribeEvent
+    static void registerRenderStateModifiers(RegisterRenderStateModifiersEvent event) {
+        event.registerAvatarEntityModifier(new AttackBodyAlignment());
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void beforePlayerRender(RenderPlayerEvent.Pre<?> event) {
+        AttackBodyAlignment.beginFirstPersonRender(event.getRenderState(), event.getPoseStack());
+    }
+
+    @SubscribeEvent
+    static void afterPlayerRender(RenderPlayerEvent.Post<?> event) {
+        AttackBodyAlignment.endFirstPersonRender(event.getRenderState(), event.getPoseStack());
     }
 
     @SubscribeEvent

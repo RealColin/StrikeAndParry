@@ -21,7 +21,7 @@ public class StrikeandParry {
 
     public static final Supplier<AttachmentType<Boolean>> ATTACK_MOVEMENT_SLOWED = ATTACHMENT_TYPES.register(
             "attack_movement_slowed", () -> AttachmentType.builder(() -> false)
-                    .sync((holder, player) -> holder == player, ByteBufCodecs.BOOL)
+                    .sync(ByteBufCodecs.BOOL)
                     .build());
 
     public StrikeandParry(IEventBus modEventBus, ModContainer modContainer) {
