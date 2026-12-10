@@ -10,6 +10,7 @@ import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import realcolin.strikeandparry.StrikeandParry;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
@@ -108,17 +109,22 @@ public class CombatController {
                 || !canDamage(attacker, target))
             return;
 
-        var damage = attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier();
-
-        var damageSource = attacker instanceof Player player ? attacker.damageSources().playerAttack(player) : attacker.damageSources().mobAttack(attacker);
+        var damage = (float)(attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier());
 
         var stack = attacker.getMainHandItem();
-        var hit = target.hurtServer(level, damageSource, (float)damage);
+        var stackDamageSource = stack.getDamageSource(attacker);
+        var bonusDamage = stack.getItem().getAttackDamageBonus(target, damage, stackDamageSource);
+        var modifiedDamage = EnchantmentHelper.modifyDamage(level, stack, target, stackDamageSource, damage);
 
-        if (hit && target instanceof LivingEntity livingTarget) {
-            stack.hurtEnemy(livingTarget, attacker);
+        if (!target.hurtServer(level, stackDamageSource, modifiedDamage + bonusDamage))
+            return;
+
+        var livingTarget = target instanceof LivingEntity living ? living : null;
+        var itemHurtEnemy = livingTarget != null && stack.hurtEnemy(livingTarget, attacker);
+        EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, stackDamageSource, stack);
+
+        if (itemHurtEnemy && !stack.isEmpty())
             stack.postHurtEnemy(livingTarget, attacker);
-        }
     }
 
     private static boolean canDamage(LivingEntity attacker, Entity target) {
