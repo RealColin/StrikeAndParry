@@ -20,6 +20,10 @@ public final class AttackSets {
             return SPEAR;
         } else if (entity.getMainHandItem().is(Items.MACE)) {
             return MACE;
+        } else if (entity.getMainHandItem().is(ItemTags.PICKAXES)) {
+            return PICKAXE;
+        } else if (entity.getMainHandItem().is(ItemTags.SHOVELS)) {
+            return SHOVEL;
         }
 
         return PUNCH;
@@ -38,7 +42,7 @@ public final class AttackSets {
             "axe",
             List.of(
                     new Attack("horizontal_sweep_1", 0.5,  1.0, new Sweep(3.0, 120.0, 0.5, 0.0)),
-                    new Attack("horizontal_sweep_2", 0.5, 1.0, new Sweep(3.0, 120.0, 0.5, 0.0))
+                    new Attack("horizontal_sweep_3", 0.5, 1.0, new Sweep(3.0, 120.0, 0.5, 0.0))
             )
     );
 
@@ -55,6 +59,20 @@ public final class AttackSets {
                     new Attack("vertical_sweep_1", 0.5, 1.0, new Sweep(3.0, 140.0, 0.5, 90.0)),
                     new Attack("horizontal_sweep_1", 0.5, 1.0, new Sweep(3.0, 120.0, 0.5, 0.0)),
                     new Attack("horizontal_sweep_2", 0.5, 1.0, new Sweep(3.0, 120.0, 0.5, 0.0))
+            )
+    );
+
+    public static final AttackSet PICKAXE = new AttackSet(
+            "pickaxe",
+            List.of(
+                    new Attack("vertical_sweep_1", 0.5, 1.0, new Sweep(2.5, 140.0, 0.5, 90.0))
+            )
+    );
+
+    public static final AttackSet SHOVEL = new AttackSet(
+            "shovel",
+            List.of(
+                    new Attack("vertical_sweep_2", 0.5, 1.0, new Sweep(2.5, 140.0, 0.5, 90.0))
             )
     );
 

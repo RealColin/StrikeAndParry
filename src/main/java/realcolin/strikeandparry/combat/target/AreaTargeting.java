@@ -3,6 +3,7 @@ package realcolin.strikeandparry.combat.target;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -21,7 +22,8 @@ public interface AreaTargeting extends Targeting {
         if (attacker == target || attacker.level() != target.level()
                 || !attacker.isAlive() || attacker.isSpectator()
                 || !target.isAlive() || target.isSpectator()
-                || !target.isAttackable() || !target.isPickable())
+                || !target.isAttackable() || !target.isPickable()
+                || target instanceof ArmorStand)
             return false;
 
         // Do not hit the mount carrying the attacker, including nested vehicles.
