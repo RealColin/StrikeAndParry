@@ -12,6 +12,7 @@ public final class Keybinds {
 
     public static KeyMapping DEV_TEST;
     public static KeyMapping FEINT;
+    public static KeyMapping PARRY;
 
     public static void init() {
         DEV_TEST = new KeyMapping(
@@ -26,6 +27,13 @@ public final class Keybinds {
                 KeyConflictContext.IN_GAME,
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_H,
+                COMBAT
+        );
+        PARRY = new KeyMapping(
+                "key.strikeandparry.parry",
+                KeyConflictContext.IN_GAME,
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_V,
                 COMBAT
         );
     }

@@ -34,7 +34,7 @@ public abstract class ServerGamePacketListenerImplMixin {
     )
     private void strikeandparry$blockInventoryClicks(ServerboundContainerClickPacket packet, CallbackInfo ci) {
         // The packet is on the server thread and validated; menu changes have not started.
-        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             player.containerMenu.sendAllDataToRemote();
             ci.cancel();
         }
@@ -51,7 +51,7 @@ public abstract class ServerGamePacketListenerImplMixin {
     )
     private void strikeandparry$blockCreativeInventoryChanges(ServerboundSetCreativeModeSlotPacket packet, CallbackInfo ci) {
         // Creative slot edits and drops bypass the normal container-click handler.
-        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             player.inventoryMenu.sendAllDataToRemote();
             ci.cancel();
         }
@@ -67,7 +67,7 @@ public abstract class ServerGamePacketListenerImplMixin {
             cancellable = true
     )
     private void strikeandparry$blockRecipePlacement(ServerboundPlaceRecipePacket packet, CallbackInfo ci) {
-        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             player.containerMenu.sendAllDataToRemote();
             ci.cancel();
         }
@@ -83,7 +83,7 @@ public abstract class ServerGamePacketListenerImplMixin {
             cancellable = true
     )
     private void strikeandparry$blockContainerButtons(ServerboundContainerButtonClickPacket packet, CallbackInfo ci) {
-        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             player.containerMenu.sendAllDataToRemote();
             ci.cancel();
         }
@@ -112,7 +112,7 @@ public abstract class ServerGamePacketListenerImplMixin {
                 && action != ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS)
             return;
 
-        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             player.inventoryMenu.sendAllDataToRemote();
             ci.cancel();
         }
@@ -129,7 +129,7 @@ public abstract class ServerGamePacketListenerImplMixin {
     )
     private void strikeandparry$blockAttackSprinting(ServerboundPlayerCommandPacket packet, CallbackInfo ci) {
         if (packet.getAction() == ServerboundPlayerCommandPacket.Action.START_SPRINTING
-                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             player.setSprinting(false);
             ci.cancel();
         }
@@ -138,7 +138,7 @@ public abstract class ServerGamePacketListenerImplMixin {
     @Inject(method = "tryPickItem", at = @At("HEAD"), cancellable = true)
     private void strikeandparry$blockPickItem(ItemStack itemStack, CallbackInfo ci) {
         // Both block and entity pick requests reach this helper on the server thread.
-        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+        if (player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             player.connection.send(new ClientboundSetHeldSlotPacket(player.getInventory().getSelectedSlot()));
             player.inventoryMenu.sendAllDataToRemote();
             ci.cancel();

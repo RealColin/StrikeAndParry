@@ -26,8 +26,17 @@ public class PayloadHandler {
             if (!localPlayer.isAlive() || localPlayer.isSpectator())
                 return;
 
-            ClientState.weaponSwitchTicksRemaining = Math.max(1, (int) Math.round(20.0 / payload.speed()));
-            ClientState.weaponSwitchLocked = true;
+            if (payload.attackId().equals("parry")) {
+                ClientState.weaponSwitchLocked = true;
+                ClientState.weaponSwitchTicksRemaining = 0;
+            } else if (payload.attackId().equals("idle_pose")) {
+                ClientState.weaponSwitchLocked = false;
+                ClientState.weaponSwitchTicksRemaining = 0;
+
+            } else {
+                ClientState.weaponSwitchTicksRemaining = Math.max(1, (int) Math.round(20.0 / payload.speed()));
+                ClientState.weaponSwitchLocked = true;
+            }
 
             var mc = Minecraft.getInstance();
             if (mc.gameMode != null)

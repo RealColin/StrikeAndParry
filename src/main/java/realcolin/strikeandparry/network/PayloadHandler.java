@@ -10,4 +10,13 @@ public class PayloadHandler {
         CombatController.startAttack(player);
 
     }
+
+    public static void handleParryInput(ParryInputPayload payload, final IPayloadContext context) {
+        var player = context.player();
+
+        if (payload.held())
+            CombatController.startParry(player);
+        else
+            CombatController.stopParry(player);
+    }
 }

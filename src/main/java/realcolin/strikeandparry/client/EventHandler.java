@@ -36,19 +36,20 @@ import realcolin.strikeandparry.Constants;
 import realcolin.strikeandparry.client.anim.AttackBodyAlignment;
 import realcolin.strikeandparry.client.anim.AttackAimModifier;
 import realcolin.strikeandparry.client.anim.LegMovementModifier;
+import realcolin.strikeandparry.network.ParryInputPayload;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
 import realcolin.strikeandparry.network.TryStartAttackPayload;
 
 @EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT)
 public class EventHandler {
+    private static boolean lastParryHeld;
+
     @SubscribeEvent
     static void registerKeyMappings(RegisterKeyMappingsEvent event) {
-        if (FMLEnvironment.isProduction())
-            return;
-
         Keybinds.init();
         event.registerCategory(Keybinds.COMBAT);
         event.register(Keybinds.DEV_TEST);
+        event.register(Keybinds.PARRY);
     }
 
     @SubscribeEvent
@@ -120,7 +121,14 @@ public class EventHandler {
             return;
         }
 
-        if (mc.isPaused())
+        var paused = mc.isPaused();
+        var parryHeld = !paused && mc.gui.screen() == null && Keybinds.PARRY.isDown();
+        if (parryHeld != lastParryHeld) {
+            ClientPacketDistributor.sendToServer(new ParryInputPayload(parryHeld));
+            lastParryHeld = parryHeld;
+        }
+
+        if (paused)
             return;
 
         /*
@@ -218,6 +226,7 @@ public class EventHandler {
     private static void resetClientAttackState() {
         ClientState.weaponSwitchLocked = false;
         ClientState.weaponSwitchTicksRemaining = 0;
+        lastParryHeld = false;
     }
 
     private static boolean canMine(ItemStack stack) {

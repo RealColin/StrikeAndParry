@@ -41,6 +41,38 @@ public class CombatController {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(attacker, new PlayAnimationPayload(attacker.getId(), state.getAttack().id(), animSpeed));
     }
 
+    public static void startParry(LivingEntity parryer) {
+        if (!parryer.isAlive() || parryer.isSpectator())
+            return;
+
+        var state = parryer.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+
+        var started = state.startParry(parryer);
+        if (!started)
+            return;
+
+        // sync movement here
+
+        if (parryer instanceof ServerPlayer player)
+            ((BlockBreakingReset) player.gameMode).strikeandparry$resetBlockBreaking();
+
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(parryer, new PlayAnimationPayload(parryer.getId(), "parry", 1.0));
+    }
+
+    public static void stopParry(LivingEntity parryer) {
+        if (!parryer.isAlive() || parryer.isSpectator())
+            return;
+
+        var state = parryer.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+        var stopped = state.stopParry(parryer);
+        if (!stopped)
+            return;
+
+        // return the animation back to idle or something
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(parryer, new PlayAnimationPayload(parryer.getId(), "idle_pose", 1.0));
+
+    }
+
     public static void tickCombat(LivingEntity entity) {
         var state = entity.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
 
@@ -53,8 +85,9 @@ public class CombatController {
         // Keep these through the damage tick, even if tickAttack finishes and clears the state.
         var weapon = state.getWeapon();
         var slot = state.getAttackSlot();
-        if (state.isAttacking() && !matchesAttackWeapon(entity, weapon, slot)) {
+        if (state.isActing() && !matchesAttackWeapon(entity, weapon, slot)) {
             state.interruptDamage();
+            stopParry(entity);
         }
 
         var attack = state.getAttack();
@@ -75,11 +108,11 @@ public class CombatController {
         if (!(entity instanceof ServerPlayer player))
             return;
 
-        var attacking = state.isAttacking();
-        if (player.getData(StrikeandParry.ATTACK_MOVEMENT_SLOWED) != attacking)
-            player.setData(StrikeandParry.ATTACK_MOVEMENT_SLOWED, attacking);
+        var acting = state.isActing();
+        if (player.getData(StrikeandParry.ATTACK_MOVEMENT_SLOWED) != acting)
+            player.setData(StrikeandParry.ATTACK_MOVEMENT_SLOWED, acting);
 
-        if (attacking)
+        if (acting)
             player.setSprinting(false);
     }
 

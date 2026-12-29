@@ -24,9 +24,6 @@ public class CombatState {
 
     // parry specific state
 
-    // don't need this state
-
-
     // do I even need this? why is this here?
     public CombatState() {
 
@@ -59,6 +56,38 @@ public class CombatState {
         return true;
     }
 
+    public boolean startParry(LivingEntity parryer) {
+        if (currentAction != CombatAction.IDLE) return false;
+
+        this.attackWeapon = parryer.getMainHandItem();
+        this.attackSlot = parryer instanceof Player player ? player.getInventory().getSelectedSlot() : -1;
+
+        this.actionDurationTicks = 10;
+        this.damageTick = 5;
+
+        this.actionTick = 0;
+        this.currentAction = CombatAction.PARRY_WINDUP;
+
+        return true;
+    }
+
+    public boolean stopParry(LivingEntity parryer) {
+        if ((currentAction != CombatAction.PARRY_WINDUP)
+                && (currentAction != CombatAction.PARRY)
+                && (currentAction != CombatAction.BLOCK))
+            return false;
+
+        // reset the action stuff
+        this.currentAction = CombatAction.IDLE;
+        this.actionDurationTicks = 0;
+        this.damageTick = 0;
+        this.actionTick = 0;
+        this.attackWeapon = ItemStack.EMPTY;
+        this.attackSlot = -1;
+
+        return true;
+    }
+
     public TickResult tick() {
         // no ongoing attack or parry, begin cooldown for the attack sequence to reset
         if (currentAction == CombatAction.IDLE) {
@@ -72,18 +101,37 @@ public class CombatState {
             return TickResult.NONE;
         }
 
+        if (currentAction == CombatAction.BLOCK)
+            return TickResult.NONE;
+
         actionTick++;
         var result = TickResult.NONE;
 
-        if (currentAction == CombatAction.ATTACK_WINDUP && actionTick >= damageTick) {
-            currentAction = CombatAction.ATTACK;
-            result = TickResult.ATTACK;
+        if (actionTick >= damageTick) {
+            if (currentAction == CombatAction.ATTACK_WINDUP) {
+                currentAction = CombatAction.ATTACK;
+                result = TickResult.ATTACK;
+            } else if (currentAction == CombatAction.PARRY_WINDUP) {
+                currentAction = CombatAction.PARRY;
+            }
         }
 
         if (actionTick >= actionDurationTicks) {
-            // change this to something else
-            finishAttack();
+            if (currentAction == CombatAction.ATTACK)
+                finishAttack();
+            else if (currentAction == CombatAction.PARRY)
+                currentAction = CombatAction.BLOCK;
         }
+
+//        if (currentAction == CombatAction.ATTACK_WINDUP && actionTick >= damageTick) {
+//            currentAction = CombatAction.ATTACK;
+//            result = TickResult.ATTACK;
+//        }
+//
+//        if (actionTick >= actionDurationTicks) {
+//            // change this to something else
+//            finishAttack();
+//        }
 
 
         return result;
@@ -124,8 +172,8 @@ public class CombatState {
         return this.actionDurationTicks;
     }
 
-    public boolean isAttacking() {
-        return currentAction == CombatAction.ATTACK_WINDUP || currentAction == CombatAction.ATTACK;
+    public boolean isActing() {
+        return currentAction != CombatAction.IDLE;
     }
 
     public ItemStack getWeapon() {

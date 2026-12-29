@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import realcolin.strikeandparry.combat.CombatController;
+import realcolin.strikeandparry.network.ParryInputPayload;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
 import realcolin.strikeandparry.network.TryStartAttackPayload;
 import realcolin.strikeandparry.network.PayloadHandler;
@@ -26,6 +27,7 @@ public class EventHandler {
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
         final PayloadRegistrar registrar = event.registrar("1");
         registrar.playToServer(TryStartAttackPayload.TYPE, TryStartAttackPayload.STREAM_CODEC, PayloadHandler::handleTryStartAttack);
+        registrar.playToServer(ParryInputPayload.TYPE, ParryInputPayload.STREAM_CODEC, PayloadHandler::handleParryInput);
         registrar.playToClient(PlayAnimationPayload.TYPE, PlayAnimationPayload.STREAM_CODEC);
     }
 
@@ -43,7 +45,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onSwitchHotbarSlot(PlayerSwitchHotbarSlotEvent.Pre event) {
         if (event.getEntity() instanceof ServerPlayer player
-                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             event.setCanceled(true);
             player.connection.send(new ClientboundSetHeldSlotPacket(player.getInventory().getSelectedSlot()));
         }
@@ -60,7 +62,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onSwapHands(LivingSwapItemsEvent.Hands event) {
         if (event.getEntity() instanceof ServerPlayer player
-                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             event.setCanceled(true);
             player.inventoryMenu.sendAllDataToRemote();
         }
@@ -69,7 +71,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
-                || !player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking())
+                || !player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing())
             return;
 
         var action = event.getAction();
@@ -81,7 +83,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onBreakBlock(BreakBlockEvent event) {
         if (event.getPlayer() instanceof ServerPlayer player
-                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isAttacking()) {
+                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
             event.setCanceled(true);
             event.setNotifyClient(true);
         }
