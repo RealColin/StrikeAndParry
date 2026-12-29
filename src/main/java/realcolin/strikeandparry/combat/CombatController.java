@@ -2,6 +2,8 @@ package realcolin.strikeandparry.combat;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -12,11 +14,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
+import realcolin.strikeandparry.Constants;
 import realcolin.strikeandparry.StrikeandParry;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
 import realcolin.strikeandparry.util.BlockBreakingReset;
 
 public class CombatController {
+    private static final float BLOCK_DAMAGE_MULTIPLIER = 0.5F;
 
     public static void startAttack(LivingEntity attacker) {
         if (!attacker.isAlive() || attacker.isSpectator())
@@ -37,8 +41,12 @@ public class CombatController {
         if (attacker instanceof ServerPlayer player)
             ((BlockBreakingReset) player.gameMode).strikeandparry$resetBlockBreaking();
 
-        var animSpeed = 20.0 / state.getAttackDurationTicks();
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(attacker, new PlayAnimationPayload(attacker.getId(), state.getAttack().id(), animSpeed));
+        playTimedAnimation(attacker, state, state.getAttack().id());
+    }
+
+    private static void playTimedAnimation(LivingEntity entity, CombatState state, String animation) {
+        var speed = 20.0 / state.getActionDurationTicks();
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, new PlayAnimationPayload(entity.getId(), animation, speed));
     }
 
     public static void startParry(LivingEntity parryer) {
@@ -51,7 +59,7 @@ public class CombatController {
         if (!started)
             return;
 
-        // sync movement here
+        syncAttackMovement(parryer, state);
 
         if (parryer instanceof ServerPlayer player)
             ((BlockBreakingReset) player.gameMode).strikeandparry$resetBlockBreaking();
@@ -68,9 +76,8 @@ public class CombatController {
         if (!stopped)
             return;
 
-        // return the animation back to idle or something
+        syncAttackMovement(parryer, state);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(parryer, new PlayAnimationPayload(parryer.getId(), "idle_pose", 1.0));
-
     }
 
     public static void tickCombat(LivingEntity entity) {
@@ -82,10 +89,11 @@ public class CombatController {
             return;
         }
 
-        // Keep these through the damage tick, even if tickAttack finishes and clears the state.
+        // A one-tick attack can finish and clear the state on its damage tick.
         var weapon = state.getWeapon();
         var slot = state.getAttackSlot();
-        if (state.isActing() && !matchesAttackWeapon(entity, weapon, slot)) {
+        if (state.isActing() && state.getCurrentAction() != CombatAction.STAGGER
+                && !matchesWeapon(entity, weapon, slot)) {
             state.interruptDamage();
             stopParry(entity);
         }
@@ -116,18 +124,18 @@ public class CombatController {
             player.setSprinting(false);
     }
 
-    private static boolean matchesAttackWeapon(LivingEntity attacker, ItemStack weapon, int slot) {
-        if (attacker instanceof Player player && player.getInventory().getSelectedSlot() != slot)
+    private static boolean matchesWeapon(LivingEntity entity, ItemStack weapon, int slot) {
+        if (entity instanceof Player player && player.getInventory().getSelectedSlot() != slot)
             return false;
 
-        return attacker.getMainHandItem() == weapon;
+        return entity.getMainHandItem() == weapon;
     }
 
     private static void applyAttack(LivingEntity attacker, Attack attack, ItemStack weapon, int slot) {
         var targets = attack.targeting().getTargets(attacker);
 
         for (var target : targets) {
-            if (!matchesAttackWeapon(attacker, weapon, slot)) {
+            if (!matchesWeapon(attacker, weapon, slot)) {
                 attacker.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).interruptDamage();
                 return;
             }
@@ -142,22 +150,63 @@ public class CombatController {
                 || !canDamage(attacker, target))
             return;
 
-        var damage = (float)(attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier());
+        var livingTarget = target instanceof LivingEntity living ? living : null;
+        var defense = livingTarget == null ? CombatAction.IDLE : defenseAgainst(livingTarget, attacker);
+        if (defense == CombatAction.PARRY) {
+            Constants.LOGGER.debug("Attack was parried");
+            level.playSound(null, target, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55F, 1.7F);
+            staggerAttacker(attacker);
+            return;
+        }
 
+        var damage = (float)(attacker.getAttributeValue(Attributes.ATTACK_DAMAGE) * attack.damageMultiplier());
         var stack = attacker.getMainHandItem();
         var stackDamageSource = stack.getDamageSource(attacker);
         var bonusDamage = stack.getItem().getAttackDamageBonus(target, damage, stackDamageSource);
         var modifiedDamage = EnchantmentHelper.modifyDamage(level, stack, target, stackDamageSource, damage);
 
-        if (!target.hurtServer(level, stackDamageSource, modifiedDamage + bonusDamage))
+        var totalDamage = modifiedDamage + bonusDamage;
+        if (defense == CombatAction.BLOCK) {
+            totalDamage *= BLOCK_DAMAGE_MULTIPLIER;
+            Constants.LOGGER.debug("Attack was blocked ({} damage before armor)", totalDamage);
+            level.playSound(null, target, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.8F, 1.0F);
+        }
+
+        if (!target.hurtServer(level, stackDamageSource, totalDamage))
             return;
 
-        var livingTarget = target instanceof LivingEntity living ? living : null;
         var itemHurtEnemy = livingTarget != null && stack.hurtEnemy(livingTarget, attacker);
         EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, stackDamageSource, stack);
 
         if (itemHurtEnemy && !stack.isEmpty())
             stack.postHurtEnemy(livingTarget, attacker);
+    }
+
+    private static CombatAction defenseAgainst(LivingEntity defender, LivingEntity attacker) {
+        var state = defender.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+        var action = state.getCurrentAction();
+        if (action != CombatAction.PARRY && action != CombatAction.BLOCK)
+            return CombatAction.IDLE;
+
+        // The attacker may tick before the defender notices a weapon change.
+        if (!matchesWeapon(defender, state.getWeapon(), state.getAttackSlot()))
+            return CombatAction.IDLE;
+
+        // Use horizontal facing like a shield, so looking up or down doesn't change the arc.
+        var forward = Entity.calculateViewVector(0.0F, defender.getYHeadRot());
+        var toAttacker = attacker.position().subtract(defender.position());
+        return forward.dot(toAttacker) > 0.0 ? action : CombatAction.IDLE;
+    }
+
+    private static void staggerAttacker(LivingEntity attacker) {
+        // Each target defends independently, but a sweep can only stagger its attacker once.
+        var state = attacker.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+        if (state.getCurrentAction() == CombatAction.STAGGER)
+            return;
+
+        state.stagger();
+        syncAttackMovement(attacker, state);
+        playTimedAnimation(attacker, state, "stagger");
     }
 
     private static boolean canDamage(LivingEntity attacker, Entity target) {

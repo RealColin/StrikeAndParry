@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 public class CombatState {
+    private static final int PARRY_STAGGER_TICKS = 20;
 
     // generic state
     private CombatAction currentAction = CombatAction.IDLE;
@@ -14,20 +15,12 @@ public class CombatState {
     private ItemStack attackWeapon = ItemStack.EMPTY;
     private int attackSlot = -1;
 
-
     // attack specific state
     private int damageTick = 0;
     private String attackSetId = null;
     private Attack activeAttack = null;
     private int sequenceIndex = 0;
     private int ticksUntilSequenceReset = 0;
-
-    // parry specific state
-
-    // do I even need this? why is this here?
-    public CombatState() {
-
-    }
 
     public boolean startAttack(double attackSpeed, AttackSet attackSet, LivingEntity attacker) {
         if (currentAction != CombatAction.IDLE) return false;
@@ -77,15 +70,16 @@ public class CombatState {
                 && (currentAction != CombatAction.BLOCK))
             return false;
 
-        // reset the action stuff
-        this.currentAction = CombatAction.IDLE;
-        this.actionDurationTicks = 0;
-        this.damageTick = 0;
-        this.actionTick = 0;
-        this.attackWeapon = ItemStack.EMPTY;
-        this.attackSlot = -1;
-
+        finishAction();
         return true;
+    }
+
+    void stagger() {
+        // Break the combo without shortening a particularly slow weapon's recovery.
+        int remaining = actionDurationTicks - actionTick;
+        reset();
+        currentAction = CombatAction.STAGGER;
+        actionDurationTicks = Math.max(PARRY_STAGGER_TICKS, remaining);
     }
 
     public TickResult tick() {
@@ -117,22 +111,15 @@ public class CombatState {
         }
 
         if (actionTick >= actionDurationTicks) {
-            if (currentAction == CombatAction.ATTACK)
-                finishAttack();
-            else if (currentAction == CombatAction.PARRY)
+            if (currentAction == CombatAction.ATTACK) {
+                sequenceIndex++;
+                finishAction();
+            } else if (currentAction == CombatAction.PARRY) {
                 currentAction = CombatAction.BLOCK;
+            } else if (currentAction == CombatAction.STAGGER) {
+                finishAction();
+            }
         }
-
-//        if (currentAction == CombatAction.ATTACK_WINDUP && actionTick >= damageTick) {
-//            currentAction = CombatAction.ATTACK;
-//            result = TickResult.ATTACK;
-//        }
-//
-//        if (actionTick >= actionDurationTicks) {
-//            // change this to something else
-//            finishAttack();
-//        }
-
 
         return result;
     }
@@ -147,29 +134,22 @@ public class CombatState {
         currentAction = CombatAction.IDLE;
         actionTick = 0;
         actionDurationTicks = 0;
-
-        // attack specific
-        damageTick = 0;
-        activeAttack = null;
-    }
-
-    private void finishAttack() {
-        currentAction = CombatAction.IDLE;
-        actionTick = 0;
-        actionDurationTicks = 0;
         damageTick = 0;
         activeAttack = null;
         attackWeapon = ItemStack.EMPTY;
         attackSlot = -1;
-        sequenceIndex++;
     }
 
     public Attack getAttack() {
         return this.activeAttack;
     }
 
-    public int getAttackDurationTicks() {
+    public int getActionDurationTicks() {
         return this.actionDurationTicks;
+    }
+
+    public CombatAction getCurrentAction() {
+        return currentAction;
     }
 
     public boolean isActing() {
@@ -185,15 +165,9 @@ public class CombatState {
     }
 
     public void reset() {
-        this.currentAction = CombatAction.IDLE;
-        this.actionTick = 0;
-        this.actionDurationTicks = 0;
-        this.damageTick = 0;
+        finishAction();
         sequenceIndex = 0;
         attackSetId = null;
-        activeAttack = null;
-        attackWeapon = ItemStack.EMPTY;
-        attackSlot = -1;
         ticksUntilSequenceReset = 0;
     }
 

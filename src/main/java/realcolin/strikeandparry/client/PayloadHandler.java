@@ -59,8 +59,10 @@ public class PayloadHandler {
         var animID = Identifier.fromNamespaceAndPath(Constants.MOD_ID, payload.attackId());
 
         if (controller.isActive()) {
+            // A deflection needs to interrupt the swing at contact.
+            int fadeTicks = payload.attackId().equals("stagger") ? 2 : 7;
             controller.replaceAnimationWithFade(
-                    AbstractFadeModifier.standardFadeIn(7, EasingType.EASE_IN_OUT_SINE), animID
+                    AbstractFadeModifier.standardFadeIn(fadeTicks, EasingType.EASE_IN_OUT_SINE), animID
             );
         } else {
             controller.triggerAnimation(animID);
