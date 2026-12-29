@@ -52,6 +52,9 @@ public class CombatState {
     public boolean startParry(LivingEntity parryer) {
         if (currentAction != CombatAction.IDLE) return false;
 
+        var set = AttackSets.resolve(parryer);
+        if (set == AttackSets.PUNCH) return false;
+
         this.attackWeapon = parryer.getMainHandItem();
         this.attackSlot = parryer instanceof Player player ? player.getInventory().getSelectedSlot() : -1;
 
@@ -146,6 +149,11 @@ public class CombatState {
 
     public int getActionDurationTicks() {
         return this.actionDurationTicks;
+    }
+
+    /** Returns zero when there is no pending attack damage. */
+    public int getTicksUntilAttackDamage() {
+        return currentAction == CombatAction.ATTACK_WINDUP ? damageTick - actionTick : 0;
     }
 
     public CombatAction getCurrentAction() {
