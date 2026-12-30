@@ -12,6 +12,7 @@ public class CombatState {
     private CombatAction currentAction = CombatAction.IDLE;
     private int actionTick = 0;
     private int actionDurationTicks = 0;
+    private long staggerEndsAtTick = 0;
     private ItemStack attackWeapon = ItemStack.EMPTY;
     private int attackSlot = -1;
 
@@ -50,7 +51,7 @@ public class CombatState {
     }
 
     public boolean startParry(LivingEntity parryer) {
-        if (currentAction != CombatAction.IDLE) return false;
+        if (currentAction != CombatAction.IDLE && currentAction != CombatAction.STAGGER) return false;
 
         var set = AttackSets.resolve(parryer);
         if (set == AttackSets.PUNCH) return false;
@@ -67,25 +68,36 @@ public class CombatState {
         return true;
     }
 
-    public boolean stopParry(LivingEntity parryer) {
+    public boolean stopParry(long now) {
         if ((currentAction != CombatAction.PARRY_WINDUP)
                 && (currentAction != CombatAction.PARRY)
                 && (currentAction != CombatAction.BLOCK))
             return false;
 
         finishAction();
+        if (now < staggerEndsAtTick) {
+            currentAction = CombatAction.STAGGER;
+            actionDurationTicks = (int) (staggerEndsAtTick - now);
+        }
         return true;
     }
 
-    void stagger() {
+    void stagger(long now) {
         // Break the combo without shortening a particularly slow weapon's recovery.
         int remaining = actionDurationTicks - actionTick;
         reset();
         currentAction = CombatAction.STAGGER;
         actionDurationTicks = Math.max(PARRY_STAGGER_TICKS, remaining);
+        staggerEndsAtTick = now + actionDurationTicks;
     }
 
-    public TickResult tick() {
+    public TickResult tick(long now) {
+        if (currentAction == CombatAction.STAGGER) {
+            if (now >= staggerEndsAtTick)
+                finishAction();
+            return TickResult.NONE;
+        }
+
         // no ongoing attack or parry, begin cooldown for the attack sequence to reset
         if (currentAction == CombatAction.IDLE) {
             if (ticksUntilSequenceReset > 0) {
@@ -119,8 +131,6 @@ public class CombatState {
                 finishAction();
             } else if (currentAction == CombatAction.PARRY) {
                 currentAction = CombatAction.BLOCK;
-            } else if (currentAction == CombatAction.STAGGER) {
-                finishAction();
             }
         }
 
@@ -174,6 +184,7 @@ public class CombatState {
 
     public void reset() {
         finishAction();
+        staggerEndsAtTick = 0;
         sequenceIndex = 0;
         attackSetId = null;
         ticksUntilSequenceReset = 0;

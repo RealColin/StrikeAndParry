@@ -99,17 +99,14 @@ public class EventHandler {
         event.register(PlayAnimationPayload.TYPE, PayloadHandler::handlePlayAnimation);
     }
 
-    /*
-        These two are needed to make sure nothing breaks in the CombatState on Player logout or respawn.
-     */
     @SubscribeEvent
     static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        resetClientAttackState();
+        lastParryHeld = false;
     }
 
     @SubscribeEvent
     static void onPlayerClone(ClientPlayerNetworkEvent.Clone event) {
-        resetClientAttackState();
+        lastParryHeld = false;
     }
 
     @SuppressWarnings("StatementWithEmptyBody")
@@ -117,7 +114,7 @@ public class EventHandler {
     static void onClientTick(ClientTickEvent.Pre event) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()) {
-            resetClientAttackState();
+            lastParryHeld = false;
             return;
         }
 
@@ -132,11 +129,9 @@ public class EventHandler {
             return;
 
         /*
-            Empty while loops because the consumeClick methods update variables for some reason.
-            The purpose of this is to discard input related to switching slots on the hotbar during
-            an attack, so that it doesn't visually rubber-band due to the server rejecting the action.
+            Drain queued hotbar and hand-swap input while the server has equipment locked.
          */
-        if (ClientState.weaponSwitchLocked) {
+        if (ClientState.isWeaponSwitchLocked()) {
             for (var key : mc.options.keyHotbarSlots)
                 while (key.consumeClick())
                     ;
@@ -144,18 +139,11 @@ public class EventHandler {
             while (mc.options.keySwapOffhand.consumeClick())
                 ;
         }
-
-        if (ClientState.weaponSwitchTicksRemaining > 0) {
-            ClientState.weaponSwitchTicksRemaining--;
-
-            if (ClientState.weaponSwitchTicksRemaining == 0)
-                ClientState.weaponSwitchLocked = false;
-        }
     }
 
     @SubscribeEvent
     static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
-        if (ClientState.weaponSwitchLocked)
+        if (ClientState.isWeaponSwitchLocked())
             event.setCanceled(true);
     }
 
@@ -164,7 +152,7 @@ public class EventHandler {
      */
     @SubscribeEvent
     static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
-        if (!event.getLevel().isClientSide() || !ClientState.weaponSwitchLocked)
+        if (!event.getLevel().isClientSide() || !ClientState.isWeaponSwitchLocked())
             return;
 
         var action = event.getAction();
@@ -180,7 +168,7 @@ public class EventHandler {
     // TODO this needs to be cleaned up, reorganized, properly commented, etc
     @SubscribeEvent
     static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
-        if (event.isPickBlock() && ClientState.weaponSwitchLocked) {
+        if (event.isPickBlock() && ClientState.isWeaponSwitchLocked()) {
             event.setSwingHand(false);
             event.setCanceled(true);
             return;
@@ -200,7 +188,7 @@ public class EventHandler {
         var stack = mc.player.getMainHandItem();
 
         if (hitResult != null && hitResult.getType() == HitResult.Type.BLOCK && canMine(stack)) {
-            if (ClientState.weaponSwitchLocked) {
+            if (ClientState.isWeaponSwitchLocked()) {
                 event.setSwingHand(false);
                 event.setCanceled(true);
                 if (mc.gameMode != null)
@@ -216,17 +204,7 @@ public class EventHandler {
 
         // Match vanilla's ordering: synchronize the selected weapon before attacking.
         mc.player.connection.send(new ServerboundSetCarriedItemPacket(mc.player.getInventory().getSelectedSlot()));
-        if (!ClientState.weaponSwitchLocked) {
-            ClientState.weaponSwitchLocked = true;
-            ClientState.weaponSwitchTicksRemaining = 1;
-        }
         ClientPacketDistributor.sendToServer(new TryStartAttackPayload());
-    }
-
-    private static void resetClientAttackState() {
-        ClientState.weaponSwitchLocked = false;
-        ClientState.weaponSwitchTicksRemaining = 0;
-        lastParryHeld = false;
     }
 
     private static boolean canMine(ItemStack stack) {

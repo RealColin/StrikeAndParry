@@ -1,10 +1,14 @@
 package realcolin.strikeandparry.dev;
 
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,6 +28,9 @@ import realcolin.strikeandparry.combat.CombatController;
  * To test getting staggered, summon a defender instead and swing at it with a sword or axe.
  * /summon minecraft:mannequin ^ ^ ^2 {Tags:["sap_parry_defender"],equipment:{mainhand:{id:"minecraft:wooden_sword"}}}
  *
+ * To test a follow-up swing, add the counter tag to the defender's summon command.
+ * /summon minecraft:mannequin ^ ^ ^2 {Tags:["sap_parry_defender","sap_parry_counter"],equipment:{mainhand:{id:"minecraft:wooden_sword"}}}
+ *
  * To remove nearby test mannequins when done, use
  * /kill @e[type=minecraft:mannequin,tag=sap_parry_test,distance=..5]
  * /kill @e[type=minecraft:mannequin,tag=sap_parry_defender,distance=..5]
@@ -31,6 +38,11 @@ import realcolin.strikeandparry.combat.CombatController;
 @EventBusSubscriber(modid = Constants.MOD_ID)
 public final class ParryTestMannequin {
     private static final int ATTACK_INTERVAL_TICKS = 40;
+    private static final int COUNTER_DELAY_TICKS = 6;
+    private static final double TEST_RANGE = 3.0;
+    private static final String DEFENDER_TAG = "sap_parry_defender";
+    private static final String COUNTER_TAG = "sap_parry_counter";
+    private static final Map<Mannequin, CounterAttack> COUNTERS = new WeakHashMap<>();
 
     @SubscribeEvent
     static void addAttackAttributes(EntityAttributeModificationEvent event) {
@@ -54,7 +66,7 @@ public final class ParryTestMannequin {
                 || !mannequin.entityTags().contains("sap_parry_test"))
             return;
 
-        var player = level.getNearestPlayer(mannequin, 3.0);
+        var player = level.getNearestPlayer(mannequin, TEST_RANGE);
         if (player == null || !player.isAlive())
             return;
 
@@ -68,8 +80,22 @@ public final class ParryTestMannequin {
         if (!(event.getEntity() instanceof Mannequin mannequin)
                 || !(mannequin.level() instanceof ServerLevel level)
                 || FMLEnvironment.isProduction()
-                || !mannequin.entityTags().contains("sap_parry_defender"))
+                || !mannequin.entityTags().contains(DEFENDER_TAG))
             return;
+
+        var counter = COUNTERS.get(mannequin);
+        if (counter != null) {
+            if (level.getGameTime() >= counter.attackTick()) {
+                COUNTERS.remove(mannequin);
+                if (level.getEntity(counter.attackerId()) instanceof Player player
+                        && player.isAlive() && !player.isSpectator()
+                        && mannequin.distanceToSqr(player) <= TEST_RANGE * TEST_RANGE) {
+                    mannequin.lookAt(EntityAnchorArgument.Anchor.EYES, player.getEyePosition());
+                    CombatController.startAttack(mannequin);
+                }
+            }
+            return;
+        }
 
         var state = mannequin.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
         if (state.getCurrentAction() == CombatAction.BLOCK) {
@@ -77,7 +103,7 @@ public final class ParryTestMannequin {
             return;
         }
 
-        var player = level.getNearestPlayer(mannequin, 3.0);
+        var player = level.getNearestPlayer(mannequin, TEST_RANGE);
         if (player == null || !player.isAlive() || player.isSpectator())
             return;
 
@@ -87,4 +113,18 @@ public final class ParryTestMannequin {
         if (ticksUntilHit >= 5 && ticksUntilHit <= 7)
             CombatController.startParry(mannequin);
     }
+
+    public static void onSuccessfulParry(LivingEntity defender, LivingEntity attacker) {
+        if (FMLEnvironment.isProduction()
+                || !(defender instanceof Mannequin mannequin)
+                || !(attacker instanceof Player)
+                || !mannequin.entityTags().contains(DEFENDER_TAG)
+                || !mannequin.entityTags().contains(COUNTER_TAG))
+            return;
+
+        COUNTERS.put(mannequin, new CounterAttack(attacker.getId(), mannequin.level().getGameTime() + COUNTER_DELAY_TICKS));
+        CombatController.stopParry(mannequin);
+    }
+
+    private record CounterAttack(int attackerId, long attackTick) {}
 }

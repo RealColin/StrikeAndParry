@@ -1,6 +1,11 @@
 package realcolin.strikeandparry.client;
 
+import net.minecraft.client.Minecraft;
+import realcolin.strikeandparry.StrikeandParry;
+
 public final class ClientState {
-    public static boolean weaponSwitchLocked = false;
-    public static int weaponSwitchTicksRemaining = 0;
+    static boolean isWeaponSwitchLocked() {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.getData(StrikeandParry.ATTACK_MOVEMENT_SLOWED);
+    }
 }

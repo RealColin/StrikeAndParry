@@ -21,22 +21,10 @@ public class PayloadHandler {
         var localPlayer = context.player();
         var actingEntity = localPlayer.level().getEntity(payload.entityId());
 
-        // lock the input only for the player performing the action
+        // Stop local block breaking when the server plays a combat animation for this player.
         if (localPlayer == actingEntity) {
             if (!localPlayer.isAlive() || localPlayer.isSpectator())
                 return;
-
-            if (payload.attackId().equals("parry")) {
-                ClientState.weaponSwitchLocked = true;
-                ClientState.weaponSwitchTicksRemaining = 0;
-            } else if (payload.attackId().equals("idle_pose")) {
-                ClientState.weaponSwitchLocked = false;
-                ClientState.weaponSwitchTicksRemaining = 0;
-
-            } else {
-                ClientState.weaponSwitchTicksRemaining = Math.max(1, (int) Math.round(20.0 / payload.speed()));
-                ClientState.weaponSwitchLocked = true;
-            }
 
             var mc = Minecraft.getInstance();
             if (mc.gameMode != null)

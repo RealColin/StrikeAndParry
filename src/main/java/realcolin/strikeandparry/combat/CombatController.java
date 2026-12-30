@@ -16,6 +16,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import realcolin.strikeandparry.Constants;
 import realcolin.strikeandparry.StrikeandParry;
+import realcolin.strikeandparry.dev.ParryTestMannequin;
 import realcolin.strikeandparry.network.PlayAnimationPayload;
 import realcolin.strikeandparry.util.BlockBreakingReset;
 
@@ -72,7 +73,7 @@ public class CombatController {
             return;
 
         var state = parryer.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
-        var stopped = state.stopParry(parryer);
+        var stopped = state.stopParry(parryer.level().getGameTime());
         if (!stopped)
             return;
 
@@ -99,7 +100,7 @@ public class CombatController {
         }
 
         var attack = state.getAttack();
-        var result = state.tick();
+        var result = state.tick(entity.level().getGameTime());
         syncAttackMovement(entity, state);
         switch (result) {
             case CombatState.TickResult.NONE -> {}
@@ -156,6 +157,7 @@ public class CombatController {
             Constants.LOGGER.debug("Attack was parried");
             level.playSound(null, target, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55F, 1.7F);
             staggerAttacker(attacker);
+            ParryTestMannequin.onSuccessfulParry(livingTarget, attacker);
             return;
         }
 
@@ -204,7 +206,7 @@ public class CombatController {
         if (state.getCurrentAction() == CombatAction.STAGGER)
             return;
 
-        state.stagger();
+        state.stagger(attacker.level().getGameTime());
         syncAttackMovement(attacker, state);
         playTimedAnimation(attacker, state, "stagger");
     }

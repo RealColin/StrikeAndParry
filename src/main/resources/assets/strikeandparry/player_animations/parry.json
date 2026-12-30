@@ -2,48 +2,17 @@
 	"format_version": "1.8.0",
 	"animations": {
 		"parry": {
-			"animation_length": 0.5,
 			"loop": "hold_on_last_frame",
+			"animation_length": 0.5,
 			"bones": {
 				"right_arm": {
 					"rotation": {
-						"0.0": {
-							"vector": [0, 0, 0]
-						},
 						"0.25": {
-							"vector": [-25, 0, 0],
+							"vector": [-62.5856, -14.4743, 18.5093],
 							"easing": "easeInCubic"
 						},
 						"0.5": {
-							"vector": [-90, 0, 0],
-							"easing": "easeOutCubic"
-						}
-					}
-				},
-				"right_item": {
-					"rotation": {
-						"0.0": {
-							"vector": [0, 0, 0]
-						},
-						"0.25": {
-							"vector": [0, 0, 0],
-							"easing": "easeInCubic"
-						},
-						"0.5": {
-							"vector": [0, -75, 0],
-							"easing": "easeOutCubic"
-						}
-					},
-					"position": {
-						"0.0": {
-							"vector": [0, 0, 0]
-						},
-						"0.25": {
-							"vector": [0, 0, 0],
-							"easing": "easeInCubic"
-						},
-						"0.5": {
-							"vector": [0, 0.5, 0.5],
+							"vector": [-82.0464, -9.7499, 34.9335],
 							"easing": "easeOutCubic"
 						}
 					}
