@@ -21,7 +21,12 @@ import realcolin.strikeandparry.network.PlayAnimationPayload;
 import realcolin.strikeandparry.util.BlockBreakingReset;
 
 public class CombatController {
-    private static final float BLOCK_DAMAGE_MULTIPLIER = 0.5F;
+    private static final float STAGGER_CRITICAL_MULTIPLIER = 2.0F;
+    private static final int STAGGER_HIT_GUARD_FLOOR = 50;
+
+    public static boolean isActing(LivingEntity entity) {
+        return entity.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing(entity.level().getGameTime());
+    }
 
     public static void startAttack(LivingEntity attacker) {
         if (!attacker.isAlive() || attacker.isSpectator())
@@ -31,7 +36,7 @@ public class CombatController {
         var attackSpeed = attacker.getAttributeValue(Attributes.ATTACK_SPEED);
         var attackSet = AttackSets.resolve(attacker);
 
-        var started = state.startAttack(attackSpeed, attackSet, attacker);
+        var started = state.startAttack(attackSpeed, attackSet, attacker, attacker.level().getGameTime());
         if (!started)
             return;
 
@@ -42,11 +47,10 @@ public class CombatController {
         if (attacker instanceof ServerPlayer player)
             ((BlockBreakingReset) player.gameMode).strikeandparry$resetBlockBreaking();
 
-        playTimedAnimation(attacker, state, state.getAttack().id());
+        playAnimation(attacker, state.getAttack().id(), 20.0 / state.getActionDurationTicks());
     }
 
-    private static void playTimedAnimation(LivingEntity entity, CombatState state, String animation) {
-        var speed = 20.0 / state.getActionDurationTicks();
+    private static void playAnimation(LivingEntity entity, String animation, double speed) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity, new PlayAnimationPayload(entity.getId(), animation, speed));
     }
 
@@ -65,7 +69,7 @@ public class CombatController {
         if (parryer instanceof ServerPlayer player)
             ((BlockBreakingReset) player.gameMode).strikeandparry$resetBlockBreaking();
 
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(parryer, new PlayAnimationPayload(parryer.getId(), "parry", 1.0));
+        playAnimation(parryer, "parry", 1.0);
     }
 
     public static void stopParry(LivingEntity parryer) {
@@ -73,12 +77,12 @@ public class CombatController {
             return;
 
         var state = parryer.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
-        var stopped = state.stopParry(parryer.level().getGameTime());
+        var stopped = state.stopParry();
         if (!stopped)
             return;
 
         syncAttackMovement(parryer, state);
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(parryer, new PlayAnimationPayload(parryer.getId(), "idle_pose", 1.0));
+        playAnimation(parryer, "idle_pose", 1.0);
     }
 
     public static void tickCombat(LivingEntity entity) {
@@ -90,18 +94,24 @@ public class CombatController {
             return;
         }
 
+        var now = entity.level().getGameTime();
+        if (state.tickGuard(now))
+            entity.syncData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+
         // A one-tick attack can finish and clear the state on its damage tick.
         var weapon = state.getWeapon();
         var slot = state.getAttackSlot();
-        if (state.isActing() && state.getCurrentAction() != CombatAction.STAGGER
-                && !matchesWeapon(entity, weapon, slot)) {
+        if (state.getCurrentAction() != CombatAction.IDLE && !matchesWeapon(entity, weapon, slot)) {
             state.interruptDamage();
             stopParry(entity);
         }
 
         var attack = state.getAttack();
-        var result = state.tick(entity.level().getGameTime());
-        syncAttackMovement(entity, state);
+        var result = state.tick();
+        if (state.getCurrentAction() == CombatAction.BLOCK && state.getGuard() == 0)
+            stopParry(entity);
+        else
+            syncAttackMovement(entity, state);
         switch (result) {
             case CombatState.TickResult.NONE -> {}
             case CombatState.TickResult.ATTACK -> {
@@ -117,7 +127,7 @@ public class CombatController {
         if (!(entity instanceof ServerPlayer player))
             return;
 
-        var acting = state.isActing();
+        var acting = state.isActing(entity.level().getGameTime());
         if (player.getData(StrikeandParry.ATTACK_MOVEMENT_SLOWED) != acting)
             player.setData(StrikeandParry.ATTACK_MOVEMENT_SLOWED, acting);
 
@@ -151,13 +161,31 @@ public class CombatController {
                 || !canDamage(attacker, target))
             return;
 
+        var now = level.getGameTime();
         var livingTarget = target instanceof LivingEntity living ? living : null;
-        var defense = livingTarget == null ? CombatAction.IDLE : defenseAgainst(livingTarget, attacker);
+        var defenderState = livingTarget == null ? null : livingTarget.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+        var defense = defenderState == null ? CombatAction.IDLE : defenseAgainst(livingTarget, defenderState, attacker);
         if (defense == CombatAction.PARRY) {
             Constants.LOGGER.debug("Attack was parried");
             level.playSound(null, target, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.55F, 1.7F);
-            staggerAttacker(attacker);
+            staggerAttacker(attacker, now);
             ParryTestMannequin.onSuccessfulParry(livingTarget, attacker);
+            return;
+        }
+
+        if (defense == CombatAction.BLOCK) {
+            var guard = defenderState.getGuard();
+            defenderState.setGuard(guard - attack.guardDamage());
+            var remainingGuard = defenderState.getGuard();
+            if (remainingGuard != guard)
+                livingTarget.syncData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+
+            if (remainingGuard > 0) {
+                level.playSound(null, target, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.8F, 1.0F);
+            } else {
+                stagger(livingTarget, defenderState, now);
+                level.playSound(null, target, SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 0.8F, 1.0F);
+            }
             return;
         }
 
@@ -168,14 +196,17 @@ public class CombatController {
         var modifiedDamage = EnchantmentHelper.modifyDamage(level, stack, target, stackDamageSource, damage);
 
         var totalDamage = modifiedDamage + bonusDamage;
-        if (defense == CombatAction.BLOCK) {
-            totalDamage *= BLOCK_DAMAGE_MULTIPLIER;
-            Constants.LOGGER.debug("Attack was blocked ({} damage before armor)", totalDamage);
-            level.playSound(null, target, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.8F, 1.0F);
-        }
+        var staggerCritical = defenderState != null && defenderState.isStaggered(now) && totalDamage > 0.0F;
+        if (staggerCritical)
+            totalDamage *= STAGGER_CRITICAL_MULTIPLIER;
 
         if (!target.hurtServer(level, stackDamageSource, totalDamage))
             return;
+
+        if (staggerCritical && defenderState.getGuard() < STAGGER_HIT_GUARD_FLOOR) {
+            defenderState.setGuard(STAGGER_HIT_GUARD_FLOOR);
+            livingTarget.syncData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+        }
 
         var itemHurtEnemy = livingTarget != null && stack.hurtEnemy(livingTarget, attacker);
         EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, stackDamageSource, stack);
@@ -184,10 +215,11 @@ public class CombatController {
             stack.postHurtEnemy(livingTarget, attacker);
     }
 
-    private static CombatAction defenseAgainst(LivingEntity defender, LivingEntity attacker) {
-        var state = defender.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
+    private static CombatAction defenseAgainst(LivingEntity defender, CombatState state, LivingEntity attacker) {
         var action = state.getCurrentAction();
         if (action != CombatAction.PARRY && action != CombatAction.BLOCK)
+            return CombatAction.IDLE;
+        if (state.getGuard() == 0)
             return CombatAction.IDLE;
 
         // The attacker may tick before the defender notices a weapon change.
@@ -200,15 +232,17 @@ public class CombatController {
         return forward.dot(toAttacker) > 0.0 ? action : CombatAction.IDLE;
     }
 
-    private static void staggerAttacker(LivingEntity attacker) {
+    private static void staggerAttacker(LivingEntity attacker, long now) {
         // Each target defends independently, but a sweep can only stagger its attacker once.
         var state = attacker.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
-        if (state.getCurrentAction() == CombatAction.STAGGER)
-            return;
+        if (!state.isStaggered(now))
+            stagger(attacker, state, now);
+    }
 
-        state.stagger(attacker.level().getGameTime());
-        syncAttackMovement(attacker, state);
-        playTimedAnimation(attacker, state, "stagger");
+    private static void stagger(LivingEntity entity, CombatState state, long now) {
+        var duration = state.stagger(now);
+        syncAttackMovement(entity, state);
+        playAnimation(entity, "stagger", 20.0 / duration);
     }
 
     private static boolean canDamage(LivingEntity attacker, Entity target) {

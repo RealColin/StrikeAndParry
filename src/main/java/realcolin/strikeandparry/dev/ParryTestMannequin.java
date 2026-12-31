@@ -25,6 +25,9 @@ import realcolin.strikeandparry.combat.CombatController;
  * /summon minecraft:mannequin ^ ^ ^2 {Tags:["sap_parry_test"],equipment:{mainhand:{id:"minecraft:wooden_axe"}}}
  *
  * The axe hits 12 ticks into the swing. Press parry about 5 ticks after it starts.
+ * For guard-break follow-ups, use a mannequin that swings again as soon as its recovery ends.
+ * /summon minecraft:mannequin ^ ^ ^2 {Tags:["sap_attack_loop"],equipment:{mainhand:{id:"minecraft:wooden_sword"}}}
+ *
  * To test getting staggered, summon a defender instead and swing at it with a sword or axe.
  * /summon minecraft:mannequin ^ ^ ^2 {Tags:["sap_parry_defender"],equipment:{mainhand:{id:"minecraft:wooden_sword"}}}
  *
@@ -33,6 +36,7 @@ import realcolin.strikeandparry.combat.CombatController;
  *
  * To remove nearby test mannequins when done, use
  * /kill @e[type=minecraft:mannequin,tag=sap_parry_test,distance=..5]
+ * /kill @e[type=minecraft:mannequin,tag=sap_attack_loop,distance=..5]
  * /kill @e[type=minecraft:mannequin,tag=sap_parry_defender,distance=..5]
  */
 @EventBusSubscriber(modid = Constants.MOD_ID)
@@ -61,9 +65,13 @@ public final class ParryTestMannequin {
     static void attackNearbyPlayer(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof Mannequin mannequin)
                 || !(mannequin.level() instanceof ServerLevel level)
-                || FMLEnvironment.isProduction()
-                || mannequin.tickCount % ATTACK_INTERVAL_TICKS != 0
-                || !mannequin.entityTags().contains("sap_parry_test"))
+                || FMLEnvironment.isProduction())
+            return;
+
+        var tags = mannequin.entityTags();
+        var continuous = tags.contains("sap_attack_loop");
+        var intervalElapsed = tags.contains("sap_parry_test") && mannequin.tickCount % ATTACK_INTERVAL_TICKS == 0;
+        if (continuous ? CombatController.isActing(mannequin) : !intervalElapsed)
             return;
 
         var player = level.getNearestPlayer(mannequin, TEST_RANGE);

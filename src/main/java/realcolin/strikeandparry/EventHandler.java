@@ -45,7 +45,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onSwitchHotbarSlot(PlayerSwitchHotbarSlotEvent.Pre event) {
         if (event.getEntity() instanceof ServerPlayer player
-                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
+                && CombatController.isActing(player)) {
             event.setCanceled(true);
             player.connection.send(new ClientboundSetHeldSlotPacket(player.getInventory().getSelectedSlot()));
         }
@@ -62,7 +62,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onSwapHands(LivingSwapItemsEvent.Hands event) {
         if (event.getEntity() instanceof ServerPlayer player
-                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
+                && CombatController.isActing(player)) {
             event.setCanceled(true);
             player.inventoryMenu.sendAllDataToRemote();
         }
@@ -71,7 +71,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
-                || !player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing())
+                || !CombatController.isActing(player))
             return;
 
         var action = event.getAction();
@@ -83,7 +83,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onBreakBlock(BreakBlockEvent event) {
         if (event.getPlayer() instanceof ServerPlayer player
-                && player.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing()) {
+                && CombatController.isActing(player)) {
             event.setCanceled(true);
             event.setNotifyClient(true);
         }

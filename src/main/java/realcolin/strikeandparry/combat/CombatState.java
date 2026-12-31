@@ -6,7 +6,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 public class CombatState {
-    private static final int PARRY_STAGGER_TICKS = 20;
+    public static final int MAX_GUARD = 100;
+    private static final int MIN_STAGGER_TICKS = 20;
+    private static final int GUARD_REGEN_DELAY_TICKS = 40;
+    private static final int GUARD_REGEN_INTERVAL_TICKS = 2;
+
+    private int guard = MAX_GUARD;
+    private long nextGuardRegenTick = 0;
 
     // generic state
     private CombatAction currentAction = CombatAction.IDLE;
@@ -23,8 +29,34 @@ public class CombatState {
     private int sequenceIndex = 0;
     private int ticksUntilSequenceReset = 0;
 
-    public boolean startAttack(double attackSpeed, AttackSet attackSet, LivingEntity attacker) {
-        if (currentAction != CombatAction.IDLE) return false;
+    public int getGuard() {
+        return guard;
+    }
+
+    public void setGuard(int guard) {
+        var clampedGuard = Mth.clamp(guard, 0, MAX_GUARD);
+        if (clampedGuard < this.guard)
+            nextGuardRegenTick = 0;
+        this.guard = clampedGuard;
+    }
+
+    boolean tickGuard(long now) {
+        if (guard == MAX_GUARD)
+            return false;
+
+        if (nextGuardRegenTick == 0)
+            nextGuardRegenTick = now + GUARD_REGEN_DELAY_TICKS;
+
+        if (now < nextGuardRegenTick)
+            return false;
+
+        guard++;
+        nextGuardRegenTick = now + GUARD_REGEN_INTERVAL_TICKS;
+        return true;
+    }
+
+    public boolean startAttack(double attackSpeed, AttackSet attackSet, LivingEntity attacker, long now) {
+        if (isActing(now)) return false;
         if (attackSpeed <= 0.0) return false;
 
         if (!attackSet.id().equals(attackSetId)) {
@@ -51,7 +83,7 @@ public class CombatState {
     }
 
     public boolean startParry(LivingEntity parryer) {
-        if (currentAction != CombatAction.IDLE && currentAction != CombatAction.STAGGER) return false;
+        if (currentAction != CombatAction.IDLE || guard == 0) return false;
 
         var set = AttackSets.resolve(parryer);
         if (set == AttackSets.PUNCH) return false;
@@ -68,36 +100,30 @@ public class CombatState {
         return true;
     }
 
-    public boolean stopParry(long now) {
+    public boolean stopParry() {
         if ((currentAction != CombatAction.PARRY_WINDUP)
                 && (currentAction != CombatAction.PARRY)
                 && (currentAction != CombatAction.BLOCK))
             return false;
 
         finishAction();
-        if (now < staggerEndsAtTick) {
-            currentAction = CombatAction.STAGGER;
-            actionDurationTicks = (int) (staggerEndsAtTick - now);
-        }
         return true;
     }
 
-    void stagger(long now) {
-        // Break the combo without shortening a particularly slow weapon's recovery.
-        int remaining = actionDurationTicks - actionTick;
+    int stagger(long now) {
+        // Break the combo and preserve any longer recovery or existing stagger.
+        var duration = Math.max(MIN_STAGGER_TICKS, actionDurationTicks - actionTick);
+        var deadline = Math.max(staggerEndsAtTick, now + duration);
         reset();
-        currentAction = CombatAction.STAGGER;
-        actionDurationTicks = Math.max(PARRY_STAGGER_TICKS, remaining);
-        staggerEndsAtTick = now + actionDurationTicks;
+        staggerEndsAtTick = deadline;
+        return (int) (deadline - now);
     }
 
-    public TickResult tick(long now) {
-        if (currentAction == CombatAction.STAGGER) {
-            if (now >= staggerEndsAtTick)
-                finishAction();
-            return TickResult.NONE;
-        }
+    public boolean isStaggered(long now) {
+        return now < staggerEndsAtTick;
+    }
 
+    public TickResult tick() {
         // no ongoing attack or parry, begin cooldown for the attack sequence to reset
         if (currentAction == CombatAction.IDLE) {
             if (ticksUntilSequenceReset > 0) {
@@ -170,8 +196,8 @@ public class CombatState {
         return currentAction;
     }
 
-    public boolean isActing() {
-        return currentAction != CombatAction.IDLE;
+    public boolean isActing(long now) {
+        return currentAction != CombatAction.IDLE || isStaggered(now);
     }
 
     public ItemStack getWeapon() {

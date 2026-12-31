@@ -6,6 +6,5 @@ public enum CombatAction {
     ATTACK,
     PARRY_WINDUP,
     PARRY,
-    BLOCK,
-    STAGGER
+    BLOCK
 }
