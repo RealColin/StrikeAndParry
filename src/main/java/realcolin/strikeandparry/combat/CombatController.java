@@ -25,7 +25,7 @@ public class CombatController {
     private static final int STAGGER_HIT_GUARD_FLOOR = 50;
 
     public static boolean isActing(LivingEntity entity) {
-        return entity.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing(entity.level().getGameTime());
+        return entity.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT).isActing();
     }
 
     public static void startAttack(LivingEntity attacker) {
@@ -127,7 +127,7 @@ public class CombatController {
         if (!(entity instanceof ServerPlayer player))
             return;
 
-        var acting = state.isActing(entity.level().getGameTime());
+        var acting = state.isActing();
         if (player.getData(StrikeandParry.ATTACK_MOVEMENT_SLOWED) != acting)
             player.setData(StrikeandParry.ATTACK_MOVEMENT_SLOWED, acting);
 
@@ -196,7 +196,7 @@ public class CombatController {
         var modifiedDamage = EnchantmentHelper.modifyDamage(level, stack, target, stackDamageSource, damage);
 
         var totalDamage = modifiedDamage + bonusDamage;
-        var staggerCritical = defenderState != null && defenderState.isStaggered(now) && totalDamage > 0.0F;
+        var staggerCritical = defenderState != null && defenderState.isStaggered() && totalDamage > 0.0F;
         if (staggerCritical)
             totalDamage *= STAGGER_CRITICAL_MULTIPLIER;
 
@@ -235,14 +235,14 @@ public class CombatController {
     private static void staggerAttacker(LivingEntity attacker, long now) {
         // Each target defends independently, but a sweep can only stagger its attacker once.
         var state = attacker.getData(StrikeandParry.COMBAT_STATE_ATTACHMENT);
-        if (!state.isStaggered(now))
+        if (!state.isStaggered())
             stagger(attacker, state, now);
     }
 
     private static void stagger(LivingEntity entity, CombatState state, long now) {
-        var duration = state.stagger(now);
+        state.stagger();
         syncAttackMovement(entity, state);
-        playAnimation(entity, "stagger", 20.0 / duration);
+        playAnimation(entity, "stagger", 1.0);
     }
 
     private static boolean canDamage(LivingEntity attacker, Entity target) {
